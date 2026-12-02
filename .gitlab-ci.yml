@@ -9,15 +9,6 @@ variables:
     GRADLE_OPTS: "-Dorg.gradle.daemon=false"
 
 
-# # Cache downloaded dependencies and plugins between builds
-# # and use our global maven cache 'one-maven-cache-to-rule-them-all'
-# cache:
-#   key: one-parsx-cache-to-rule-them-all
-#   untracked: false
-#   paths:
-#     - .m2/repository
-#     - .gradle/
-
 stages:
     - test
     - deploy
@@ -28,6 +19,38 @@ stages:
   image: gradle:jdk21
 
 
+test:release-push-url:
+  extends: .gradle_template
+  stage: test
+  script:
+    - |
+      ssh_url="git@code.pagina.gmbh:${CI_PROJECT_PATH}.git"
+      git remote add release-url-diagnostic "$ssh_url"
+      trap 'git remote remove release-url-diagnostic' EXIT
+      push_url="$(git remote get-url --push release-url-diagnostic)"
+      if [ "$push_url" = "$ssh_url" ]; then
+        echo "Release push URL is unchanged (SSH)."
+      else
+        case "$push_url" in
+          https://*) echo "Release push URL is rewritten to HTTPS." ;;
+          http://*) echo "Release push URL is rewritten to HTTP." ;;
+          ssh://*|git@*) echo "Release push URL is rewritten to another SSH URL." ;;
+          *) echo "Release push URL is rewritten to another format." ;;
+        esac
+      fi
+      if rules="$(git config --show-origin --show-scope --get-regexp '^url\..*\.(insteadof|pushinsteadof)$')"; then
+        echo "URL rewrite configuration sources (not necessarily matching this URL):"
+        printf '%s\n' "$rules" | awk '{print $1, $2}' | sort -u
+      else
+        status=$?
+        if [ "$status" -ne 1 ]; then
+          echo "Unable to inspect Git URL rewrite configuration." >&2
+          exit "$status"
+        fi
+        echo "No URL rewrite rules found."
+      fi
+
+
 deploy:registry:gitlab:
   extends: .gradle_template
   stage: deploy
@@ -35,7 +58,7 @@ deploy:registry:gitlab:
     # only if a branch is defined, i. e. not on tags.
     - if: $CI_COMMIT_BRANCH
   script:
-    - ./gradlew publish
+    - ./gradlew publish --info
 
 
 deploy:registry:gradlePluginPortal:
@@ -44,7 +67,7 @@ deploy:registry:gradlePluginPortal:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
-    - ./gradlew publishPlugins
+    - ./gradlew publishPlugins --info
 
 
 git:release:
