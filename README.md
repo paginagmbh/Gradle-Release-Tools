@@ -69,7 +69,7 @@ This plugin is simply listed together with the other Gradle plugins.
 plugins {
 	  ...
 
-    id 'gmbh.pagina.tools.gradle.release' version '1.3.1'
+    id 'gmbh.pagina.tools.gradle.release' version '1.3.2-SNAPSHOT'
 }
 ```
 
