@@ -84,8 +84,11 @@ class GradleReleaseTools implements Plugin<Project> {
                 sh 'git config --global user.name "CI Release Bot"'
                 sh 'git config --global user.email "gitlab-release-bot@pagina.gmbh"'
                 // set push remote URL for CI user
+                def releaseRemote = "git@code.pagina.gmbh:${System.getenv('CI_PROJECT_PATH')}.git"
                 sh 'git remote rm origin || true'
-                sh "git remote add origin git@code.pagina.gmbh:${System.getenv('CI_PROJECT_PATH')}.git"
+                sh "git remote add origin '$releaseRemote'"
+                // Push-specific rewrites take precedence over GitLab Runner's HTTPS insteadOf rule.
+                sh "git config --local --add 'url.${releaseRemote}.pushInsteadOf' '$releaseRemote'"
 
                 // Actually check out this git branch and make repo pushable
                 sh 'git config pull.ff only'

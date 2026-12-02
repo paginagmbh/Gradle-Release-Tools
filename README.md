@@ -90,6 +90,7 @@ The following tasks are provided by this tool:
 ### configureReleaseBot
 
 Sets up the release bot SSH keys and prepares git branches so they can be pushed.
+Pushes use SSH even when GitLab Runner rewrites the remote URL to HTTPS for fetching.
 
 
 ### removeSnapshotFromVersion
