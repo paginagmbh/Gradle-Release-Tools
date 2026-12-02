@@ -21,7 +21,7 @@ stages:
   - release
 
 .gradle_template:
-  image: gradle:8.4-jdk21-jammy
+  image: gradle:jdk21
 
 
 deploy:registry:gitlab:

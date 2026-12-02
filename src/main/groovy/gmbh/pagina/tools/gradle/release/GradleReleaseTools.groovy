@@ -10,7 +10,12 @@ class GradleReleaseTools implements Plugin<Project> {
 
         // Helper function, executes a shell command
         def sh = { String command ->
-            def process = ['bash', '-c', command].execute()
+            def process = new ProcessBuilder('bash', '-c', command)
+                .redirectErrorStream(true)
+                .start()
+            process.inputStream.withReader { reader ->
+                reader.eachLine { line -> project.logger.info(line) }
+            }
             def exitCode = process.waitFor()
             if (exitCode != 0) {
                 throw new GradleException("Command failed: $command (exit code: $exitCode)")
