@@ -1,10 +1,12 @@
 variables:
-  GIT_SUBMODULE_STRATEGY: recursive
-  # Disable the Gradle daemon for Continuous Integration servers as correctness
-  # is usually a priority over speed in CI environments. Using a fresh
-  # runtime for each build is more reliable since the runtime is completely
-  # isolated from any previous builds.
-  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+    GIT_SUBMODULE_STRATEGY: recursive
+    GIT_SUBMODULE_FORCE_HTTPS: "true"
+    GIT_ALLOW_PROTOCOL: "file:git:ssh:http:https"
+    # Disable the Gradle daemon for Continuous Integration servers as correctness
+    # is usually a priority over speed in CI environments. Using a fresh
+    # runtime for each build is more reliable since the runtime is completely
+    # isolated from any previous builds.
+    GRADLE_OPTS: "-Dorg.gradle.daemon=false"
 
 
 # # Cache downloaded dependencies and plugins between builds
@@ -17,8 +19,10 @@ variables:
 #     - .gradle/
 
 stages:
-  - deploy
-  - release
+    - test
+    - deploy
+    - release
+
 
 .gradle_template:
   image: gradle:jdk21
@@ -44,35 +48,42 @@ deploy:registry:gradlePluginPortal:
 
 
 git:release:
-  extends: .gradle_template
-  stage: release
-  rules:
-      -   if: '$CI_COMMIT_BRANCH == "development"'
-          when: manual
-  script:
-    # Create a new commit on the main branch
-    - ./gradlew configureReleaseBot
-      switchToMainAndCatchItUp
-      removeSnapshotFromVersion
-      updateVersionNumberInReadme
-      gitCommitForRelease
-      createGitTagForVersion
-      gitPush
+    extends: .gradle_template
+    stage: release
+    rules:
+        -   if: $CI_COMMIT_BRANCH == "development"
+            when: manual
+    # So it does not require previous successful artifacts.
+    needs: [ ]
+    # So the pipeline status is not „waiting for manual“
+    allow_failure: true
+    script:
+        # Create a new commit on the main branch
+        - ./gradlew configureReleaseBot
+            switchToMainAndCatchItUp
+            removeSnapshotFromVersion
+            updateVersionNumberInReadme
+            gitCommitForRelease
+            createGitTagForVersion
+            gitPush
+            --info
 
 
 git:preparesnapshot:
-  extends: .gradle_template
-  stage: release
-  needs: []
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  script:
-    # Only perform the branching when this is not a SNAPSHOT version on the main branch.
-    - if [[ ($(./gradlew properties | grep version) =~ "SNAPSHOT") ]]; then exit 0; fi
-    # Create a new commit on the development branch for the next version
-    - ./gradlew configureReleaseBot
-      switchToDevelopmentAndCatchItUp
-      prepareNextSnapshotVersion
-      updateVersionNumberInReadme
-      gitCommitForSnapshot
-      gitPush
+    extends: .gradle_template
+    stage: release
+    rules:
+        -   if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    # So it does not require previous successful artifacts.
+    needs: [ ]
+    script:
+        # Only perform the branching when this is not a SNAPSHOT version on the main branch.
+        - if [[ ($(./gradlew properties | grep version) =~ "SNAPSHOT") ]]; then exit 0; fi
+        # Create a new commit on the development branch for the next version
+        - ./gradlew configureReleaseBot
+            switchToDevelopmentAndCatchItUp
+            prepareNextSnapshotVersion
+            updateVersionNumberInReadme
+            gitCommitForSnapshot
+            gitPush
+            --info
